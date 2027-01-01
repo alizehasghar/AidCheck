@@ -8,13 +8,17 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from supabase import create_client
 
+from link_routes import links
+
 load_dotenv()
 # The secret key bypasses row-level security, so always filter by user
 db = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
 
 app = Flask(__name__)
 CORS(app, origins=["http://localhost:5173"])
-Limiter(get_remote_address, app=app, default_limits=["60 per minute"])
+limiter = Limiter(get_remote_address, app=app, default_limits=["60 per minute"])
+limiter.limit("10 per minute")(links)
+app.register_blueprint(links)
 
 
 def auth(admin=False):
