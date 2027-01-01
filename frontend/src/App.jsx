@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase, api } from "./lib";
+import Check from "./Check";
 
 function Login() {
   const [isNew, setIsNew] = useState(false);
@@ -53,6 +54,16 @@ function History() {
   );
 }
 
+function Dashboard() {
+  const [count, setCount] = useState(0);
+  return (
+    <>
+      <Check onChecked={() => setCount(count + 1)} />
+      <History key={count} />
+    </>
+  );
+}
+
 export default function App() {
   const [session, setSession] = useState(null);
 
@@ -64,7 +75,7 @@ export default function App() {
   return (
     <main>
       <h1>AidCheck</h1>
-      {session ? <History /> : <Login />}
+      {session ? <Dashboard /> : <Login />}
     </main>
   );
 }
