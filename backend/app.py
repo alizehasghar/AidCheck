@@ -17,8 +17,6 @@ db = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"]
 app = Flask(__name__)
 CORS(app, origins=["http://localhost:5173"])
 limiter = Limiter(get_remote_address, app=app, default_limits=["60 per minute"])
-limiter.limit("10 per minute")(links)
-app.register_blueprint(links)
 
 
 def auth(admin=False):
@@ -41,6 +39,16 @@ def auth(admin=False):
             return fn(*args, **kwargs)
         return inner
     return wrap
+
+require_login = auth()(lambda: None)
+
+@links.before_request
+def protect_links():
+    if request.method != "OPTIONS":
+        return require_login()
+
+limiter.limit("10 per minute")(links)
+app.register_blueprint(links)
 
 
 @app.get("/api/health")
