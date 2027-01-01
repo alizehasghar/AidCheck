@@ -9,6 +9,7 @@ import whois
 
 from . import result
 from .basic import https_check
+from .reputation import reputation_check
 from .ssrf import FetchError, safe_fetch
 from .typosquat import typosquat_check
 
@@ -80,6 +81,7 @@ def scan_url(url: str) -> dict:
     # Check both the pasted link and where it ends; keep the riskier result
     names = [urlsplit(url).hostname, host]
     imitation = max((typosquat_check(n) for n in names), key=lambda c: c["points"])
+    listed = max((reputation_check(n) for n in names), key=lambda c: c["points"])
     checks = [https_check(final_url), *extra, domain_age_check(host), dns_check(host),
-              imitation]
+              imitation, listed]
     return {"url": url, "final_url": final_url, "checks": checks}

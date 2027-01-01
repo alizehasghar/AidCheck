@@ -1,0 +1,2 @@
+# One domain per line. The entry below is a safe test address.
+phishing-demo.example
