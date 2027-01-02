@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase, api } from "./lib";
+import LinkCheck from "./LinkCheck";
 
 function Login() {
   const [isNew, setIsNew] = useState(false);
@@ -64,6 +65,7 @@ export default function App() {
   return (
     <main>
       <h1>AidCheck</h1>
+      <LinkCheck />
       {session ? <History /> : <Login />}
     </main>
   );
