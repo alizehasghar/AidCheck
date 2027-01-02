@@ -3,6 +3,7 @@
 Public list: Phishing.Database (MIT licence).
 Local list: data/blocklist.txt (domains added by our team).
 """
+import threading
 import time
 from pathlib import Path
 
@@ -39,14 +40,24 @@ def download_feed() -> str:
         response.release_conn()
 
 
+def refresh() -> None:
+    try:
+        _cache["domains"] = parse(download_feed())
+        _cache["next_try"] = time.monotonic() + REFRESH_SECONDS
+    except (OSError, urllib3.exceptions.HTTPError):
+        _cache["next_try"] = time.monotonic() + RETRY_SECONDS
+
+
+def start_refresh() -> None:
+    """Download in the background so the user does not wait."""
+    threading.Thread(target=refresh, daemon=True).start()
+
+
 def public_domains() -> set:
-    """Cached copy of the public list (empty if never downloaded)."""
+    """Cached copy of the public list (empty until the first download ends)."""
     if time.monotonic() >= _cache["next_try"]:
-        try:
-            _cache["domains"] = parse(download_feed())
-            _cache["next_try"] = time.monotonic() + REFRESH_SECONDS
-        except (OSError, urllib3.exceptions.HTTPError):
-            _cache["next_try"] = time.monotonic() + RETRY_SECONDS
+        _cache["next_try"] = time.monotonic() + RETRY_SECONDS  # one download at a time
+        start_refresh()
     return _cache["domains"]
 
 
@@ -60,5 +71,5 @@ def reputation_check(host: str) -> dict:
     if names & public:
         return result("reputation", 30, "The domain is on a public phishing list")
     if not public:
-        return result("reputation", 0, "The public phishing list could not be checked")
+        return result("reputation", 0, "The public phishing list is not loaded yet. Try again in a minute.")
     return result("reputation", 0, "Not found on the phishing lists")

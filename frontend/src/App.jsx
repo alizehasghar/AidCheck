@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase, api } from "./lib";
 import Check from "./Check";
+import LinkCheck from "./LinkCheck";
 
 function Login() {
   const [isNew, setIsNew] = useState(false);
@@ -58,6 +59,7 @@ function Dashboard() {
   const [count, setCount] = useState(0);
   return (
     <>
+      <LinkCheck scan={(url) => api("/api/scan/link", { url })} />
       <Check onChecked={() => setCount(count + 1)} />
       <History key={count} />
     </>

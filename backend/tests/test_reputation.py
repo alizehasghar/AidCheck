@@ -20,4 +20,4 @@ def test_download_failure_is_reported(monkeypatch):
     monkeypatch.setattr(reputation, "download_feed", fail)
     check = reputation.reputation_check("edhi.org")
     assert check["points"] == 0
-    assert "could not be checked" in check["evidence"]
+    assert "not loaded yet" in check["evidence"]

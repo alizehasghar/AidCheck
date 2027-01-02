@@ -1,5 +1,6 @@
 """T13: redirects, TLS, domain age and DNS checks."""
 import ipaddress
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as TooSlow
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
@@ -62,9 +63,25 @@ def dns_check(host: str) -> dict:
     return result("dns", 0, text)  # information only
 
 
+pool = ThreadPoolExecutor(max_workers=8)
+LOOKUP_SECONDS = 6
+
+
+def wait_for(job, name: str, text: str) -> dict:
+    """Do not let a slow WHOIS or DNS server hold up the whole scan."""
+    try:
+        return job.result(timeout=LOOKUP_SECONDS)
+    except TooSlow:
+        return result(name, 0, text)
+
+
 def scan_url(url: str) -> dict:
     """Run all link checks. BlockedURL is passed on to the caller."""
     final_url, extra = url, []
+    first = urlsplit(url).hostname
+    # Start the slow lookups now, so they run while the page is being opened
+    age_job = pool.submit(domain_age_check, first)
+    dns_job = pool.submit(dns_check, first)
     try:
         page = safe_fetch(url)
         final_url = page["final_url"]
@@ -78,10 +95,15 @@ def scan_url(url: str) -> dict:
         else:
             extra.append(result("fetch", 0, "The page could not be opened"))
     host = urlsplit(final_url).hostname
+    if host != first:  # redirected somewhere else: look that domain up instead
+        age_job = pool.submit(domain_age_check, host)
+        dns_job = pool.submit(dns_check, host)
+    age = wait_for(age_job, "domain_age", "Domain age could not be determined")
+    mail = wait_for(dns_job, "dns", "DNS records could not be checked")
     # Check both the pasted link and where it ends; keep the riskier result
     names = [urlsplit(url).hostname, host]
     imitation = max((typosquat_check(n) for n in names), key=lambda c: c["points"])
     listed = max((reputation_check(n) for n in names), key=lambda c: c["points"])
-    checks = [https_check(final_url), *extra, domain_age_check(host), dns_check(host),
+    checks = [https_check(final_url), *extra, age, mail,
               imitation, listed]
     return {"url": url, "final_url": final_url, "checks": checks}
